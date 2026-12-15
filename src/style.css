@@ -47,8 +47,8 @@
 @media(orientation:landscape) and (max-height:410px){
  .game{--pad:8px;--orb:clamp(44px,8vw,60px);--joy:clamp(78px,18vh,98px)}
  .brand{padding:3px 8px;gap:6px}.brand img{width:30px}.brand h1{font-size:18px}.brand p{display:none}
- .craftOpen{top:max(var(--pad),env(safe-area-inset-top));left:144px;min-height:44px;padding:3px 8px;font-size:13px}
- .adventureOpen{left:233px}
+ .craftOpen{top:max(var(--pad),env(safe-area-inset-top));left:178px;min-height:44px;padding:3px 8px;font-size:13px}
+ .adventureOpen{left:267px}
  .flightToggle{min-height:44px}
  .materialsDrawer{max-width:min(470px,calc(100vw - 190px))}
  .mountBadge{bottom:18px;left:34%;font-size:40px}
