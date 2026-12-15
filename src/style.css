@@ -30,3 +30,39 @@
 .adventureGrid button{min-height:45px;padding:6px;border:2px solid #82d4aa;border-radius:12px;background:#e3efd7;color:#174a39;font-weight:850}
 .mountBadge{position:absolute;bottom:16%;left:50%;transform:translateX(-50%);font-size:clamp(43px,11vw,120px);line-height:1;pointer-events:none;filter:drop-shadow(0 4px 0 #174a3988)}
 @media(orientation:portrait){.mountBadge{bottom:36%;left:66%;font-size:clamp(44px,9vw,80px)}}
+.kit{z-index:2;gap:5px;max-width:calc(100% - 2 * var(--pad));bottom:max(var(--pad),env(safe-area-inset-bottom));}
+.kitDock{display:flex;align-items:center;gap:5px;pointer-events:auto}
+.blockChip{min-height:44px;display:flex;align-items:center;gap:5px;padding:2px 9px 2px 5px;border:2px solid #82d4aa;border-radius:999px;background:var(--paper);color:var(--ink);font-weight:900;text-transform:capitalize;box-shadow:0 3px #234e3b62}
+.blockChip svg{width:29px;height:29px}.kitDock .useDoor{position:static;min-height:44px}
+.materialsDrawer{pointer-events:auto;max-width:100%;display:grid;justify-items:center;gap:4px;padding:5px;border:2px solid #82d4aa;border-radius:14px;background:#fbf9d8;box-shadow:0 4px #234e3b62}
+.materialsDrawer .kitTabs{max-width:100%;padding:1px;background:none}
+.materialsDrawer .kitTabs button{min-height:44px}
+.materialsDrawer .tray{max-width:100%;overflow:auto;touch-action:pan-x;justify-self:stretch;box-shadow:none;padding:3px}
+.materialsDrawer .tray button{min-width:44px;min-height:44px;flex:none}
+.toast{top:auto;bottom:calc(max(var(--pad),env(safe-area-inset-bottom)) + 54px);max-width:50%;white-space:normal;text-align:center}
+.shade{z-index:5}
+.reticle.impact{animation:hitmark .32s ease-out}
+@keyframes hitmark{0%{color:#fff17b;transform:translate(-50%,-53%) scale(1.6);text-shadow:0 0 6px #974627}100%{transform:translate(-50%,-53%) scale(1)}}
+.toy.swing{animation:swish .29s ease-out}
+@media(orientation:landscape) and (max-height:410px){
+ .game{--pad:8px;--orb:clamp(44px,8vw,60px);--joy:clamp(78px,18vh,98px)}
+ .brand{padding:3px 8px;gap:6px}.brand img{width:30px}.brand h1{font-size:18px}.brand p{display:none}
+ .craftOpen{top:max(var(--pad),env(safe-area-inset-top));left:144px;min-height:44px;padding:3px 8px;font-size:13px}
+ .adventureOpen{left:233px}
+ .flightToggle{min-height:44px}
+ .materialsDrawer{max-width:min(470px,calc(100vw - 190px))}
+ .mountBadge{bottom:18px;left:34%;font-size:40px}
+ .toast{bottom:59px}
+}
+@media(orientation:portrait){
+ .kit{max-width:calc(100% - 14px)}
+ .kitDock{transform:translateX(-8%)}
+ .kitDock .useDoor{padding:3px 5px}
+ .materialsDrawer{max-width:calc(100vw - 14px)}
+}
+@media(orientation:portrait) and (max-width:370px){
+ .game{--joy:80px;--orb:44px}
+ .blockChip{gap:2px;font-size:12px;padding-right:5px}
+ .kitDock .useDoor{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){.reticle.impact,.toy.swing{animation:none}}

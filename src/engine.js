@@ -97,9 +97,9 @@ export function boot(mount,notify){
  notify('',null,found.size);
  const player={...spawn}, motion={};resetMotion(motion);let yaw=-.16,pitch=-.24,paused=false,sel='grass',mx=0,mz=0,flying=false,vertical=0,lift=0,frame,when=performance.now();
  const dir=new T.Vector3(), origin=new T.Vector3(),keys=new Set();let edits=Object.keys(diff).length;
- const summons=[], shots=[];let riding=null,lastShot=-10,lastSwing=-10;
- function newEntity(kind,x,y,z,hp=0){
-  const parts=models[kind], e={kind,x,y,z,hp,parts,dir:1};
+ const summons=[], shots=[], fragments=[];let riding=null,lastShot=-10,lastSwing=-10;
+ function newEntity(kind,x,y,z,hp=0,parts=models[kind]){
+  const e={kind,x,y,z,hp,parts,dir:1};
   if(context){e.mesh=new T.Group();for(const [px,py,pz,w,h,d,color] of parts){
    const part=new T.Mesh(boxes,new T.MeshBasicMaterial({color}));part.position.set(px,py,pz);part.scale.set(w,h,d);e.mesh.add(part);
   }scene.add(e.mesh);}return e;
@@ -137,9 +137,27 @@ export function boot(mount,notify){
   for(const e of [...shots])removeEntity(shots,e);
   notify('Adventure cleared. Your builds are safe.');
  }
- function damage(target,n){target.hp-=n;
-  if(target.hp<=0){notify(creatureNames[target.kind]+' scampered away!');removeEntity(summons,target);}
-  else {target.waitUntil=activeTime+.6;notify(creatureNames[target.kind]+' recoils! '+target.hp+' left');}
+ function burst(x,y,z,color,count=7){
+  for(let i=0;i<count;i++){
+   if(fragments.length>=50)removeEntity(fragments,fragments[0]);
+   const part=newEntity('spark',x,y,z,0,[[0,0,0,.13,.13,.13,color]]);
+   const a=i*2.399;part.velocity=new T.Vector3(Math.cos(a)*(1.1+i*.12),1.5+i*.17,Math.sin(a)*(1.1+i*.12));
+   part.life=.36+i*.021;fragments.push(part);
+  }
+  revision++;
+ }
+ function damage(target,n,source){
+  target.hp=Math.max(0,target.hp-n);
+  burst(target.x,target.y+.85,target.z,0xffd66d,target.hp?7:13);
+  const title=creatureNames[target.kind];
+  if(!target.hp){notify(title+' defeated!');removeEntity(summons,target);return;}
+  target.flashUntil=activeTime+.23;
+  target.waitUntil=activeTime+.63;
+  const dx=target.x-source.x,dz=target.z-source.z,len=Math.hypot(dx,dz)||1;
+  const x=target.x+dx/len*.52,z=target.z+dz/len*.52;
+  const y=topBlock(world,Math.floor(x),Math.floor(z))+1;
+  if(y>=2&&Math.abs(y-target.y)<.2&&!collides(world,{x,y,z})){target.x=x;target.z=z;}
+  notify(title+' hit · '+target.hp+' HP left');
  }
  function attack(tool){
   if(paused||activeTime-lastSwing<.26)return;
@@ -147,8 +165,8 @@ export function boot(mount,notify){
   const block=trace(world,start,dir),wall=block?.distance??Infinity;
   const reach=tool==='hammer'?3.3:4;
   const target=hitCreature(start,dir,reach,summons,wall);
-  if(target)damage(target,tool==='hammer'||tool==='diamond sword'?2:1);
-  else if(summons.some(e=>e.hp))notify('Aim at the creature and get closer.');
+  if(target)damage(target,tool==='hammer'||tool==='diamond sword'?2:1,start);
+  else notify(block&&wall<reach?'Aim at a creature, or use Break for blocks.':'Miss · Aim at a creature and get closer.');
  }
  function fire(){
   if(paused||riding?.kind!=='dragon'||activeTime-lastShot<.46)return;
@@ -160,9 +178,9 @@ export function boot(mount,notify){
   if(riding){riding.x=player.x;riding.y=player.y;riding.z=player.z;}
   for(const p of [...shots]){
    const step=dt*16, block=trace(world,p,p.velocity,step);
-   if(block){removeEntity(shots,p);continue;}
-   const target=p.kind==='spark'&&hitCreature(p,p.velocity,step,summons);
-   if(target){damage(target,1);removeEntity(shots,p);continue;}
+   const target=p.kind==='spark'&&hitCreature(p,p.velocity,step,summons,block?.distance??Infinity);
+   if(target){damage(target,1,p);removeEntity(shots,p);continue;}
+   if(block){if(p.kind==='spark')burst(p.x,p.y,p.z,0xffc65d,5);removeEntity(shots,p);continue;}
    p.x+=p.velocity.x*step;p.y+=p.velocity.y*step;p.z+=p.velocity.z*step;p.life-=dt;
    if(p.life<=0)removeEntity(shots,p);
   }
@@ -178,13 +196,21 @@ export function boot(mount,notify){
    const y=topBlock(world,Math.floor(x),Math.floor(z))+1;
    if(y>=2&&Math.abs(y-e.y)<.2&&!collides(world,{x,y,z})){e.x=x;e.z=z;e.dir=dx<0?-1:1;revision++;}
   }
-  for(const p of [...summons,...shots])if(p.mesh){p.mesh.position.set(p.x,p.y,p.z);p.mesh.visible=p!==riding;}
+  for(const f of [...fragments]){
+   f.x+=f.velocity.x*dt;f.y+=f.velocity.y*dt;f.z+=f.velocity.z*dt;f.velocity.y-=7.5*dt;
+   f.life-=dt;if(f.life<=0)removeEntity(fragments,f);
+  }
+  for(const p of [...summons,...shots,...fragments])if(p.mesh){
+   p.mesh.position.set(p.x,p.y,p.z);p.mesh.visible=p!==riding;
+   if(p.flashUntil)p.mesh.children.forEach((obj,i)=>obj.material.color.setHex(activeTime<p.flashUntil?0xffcb77:p.parts[i][6]));
+  }
+
  }
  function resize(){const w=mount.clientWidth,h=mount.clientHeight||1;cam.aspect=w/h;cam.updateProjectionMatrix();gl.setSize(w,h)}
  const ro=new ResizeObserver(resize);ro.observe(mount);resize();
  function home(){Object.assign(player,spawn);for(let y=3;y<buildTop+2&&collides(world,player);y++)player.y=y+1;resetMotion(motion);yaw=-.16;pitch=-.24}
  home();
- function aim(){cam.getWorldDirection(dir);origin.set(player.x,player.y+1.48,player.z);return trace(world,origin,dir)}
+ function aim(){cam.getWorldDirection(dir);origin.copy(cam.position);return trace(world,origin,dir)}
  function select(b){if(materials.includes(b))sel=b;}
  function fly(){
   if(paused)return;
@@ -212,7 +238,7 @@ export function boot(mount,notify){
   if(!h){notify('Aim at a block first');return;}
   const p=action==='place'?h.prev:h.cell;
   const target=world.get(key(...h.cell)),door=doorInfo(target),[x,y,z]=p;
-  if(!canEdit(p)){notify('Try another spot');return;}
+  if(!canEdit(p)){notify(action==='break'?'Protected block · cannot break':'Try another spot');return;}
   if(action==='use'&&!door){notify('Aim at a cabin door');return;}
   let changes;
   if(action==='place'){
@@ -231,8 +257,9 @@ export function boot(mount,notify){
   }else changes=[[p,null]];
   if(changes.some(([cell,block])=>block&&overlaps(player,cell,block))){notify('Step back a little');return;}
   if(!applyBlocks(changes))return;
+  if(action==='break')burst(x+.5,y+.5,z+.5,palette[target]??0xcfaf78,11);
   const collected=action==='break'&&setCraft(harvest(craftState,target));
-  const msg=action==='use'?(door[2]==='open'?'Door closed':'Door opened'):action==='break'?(collected?'+1 '+target:'Block removed'):(craftLabels[sel]??'Block')+' placed';
+  const msg=action==='use'?(door[2]==='open'?'Door closed':'Door opened'):action==='break'?(collected?'Block destroyed · +1 '+target:'Block destroyed'):(craftLabels[sel]??'Block')+' placed';
   notify(saved?msg+' · saved':msg+' · saving unavailable');
  }
  function onKey(e){if(/^(Key[WASD]|Arrow(Up|Down|Left|Right)|Space|Shift(Left|Right)|Key[EQFR]|Digit[1-7])$/.test(e.code)&&!paused){
@@ -266,7 +293,7 @@ export function boot(mount,notify){
   }
   waves.offset.x=t*.000008;
   if(context){for(let i=0;i<stars.length;i++)if(gemObjects[i].visible){gemObjects[i].rotation.y=t*.002;gemObjects[i].position.y=stars[i].y+Math.sin(t*.004+i)*.10;}gl.render(scene,cam);}
-  else gl.render(cam,hit,t,revision,stars.filter(star=>!found.has(star.id)),[...pets,...summons.filter(e=>e!==riding),...shots]);frame=requestAnimationFrame(loop);
+  else gl.render(cam,hit,t,revision,stars.filter(star=>!found.has(star.id)),[...pets,...summons.filter(e=>e!==riding).map(e=>activeTime<(e.flashUntil??0)?{...e,parts:e.parts.map(p=>[...p.slice(0,6),0xffcb77])}:e),...shots,...fragments]);frame=requestAnimationFrame(loop);
  }
  frame=requestAnimationFrame(loop);
  return {act,craft,select,home,fly,setVertical,summon,mountRide,dismiss,attack,fire,move:(x,z)=>{mx=x;mz=z},look:(x,y)=>{yaw-=x*.005;pitch=Math.max(-1.47,Math.min(1.47,pitch-y*.005));},jump:()=>{if(!paused)queueJump(motion)},pause:(p)=>{paused=p;clear();},destroy:()=>{cancelAnimationFrame(frame);ro.disconnect();removeEventListener('keydown',onKey);removeEventListener('keyup',offKey);removeEventListener('blur',clear);scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});tiles.dispose();waves.dispose();gl.dispose();gl.domElement.remove();}};

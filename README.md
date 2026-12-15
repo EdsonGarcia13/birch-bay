@@ -12,3 +12,5 @@ npm run build
 Builds, stars and crafting progress save locally in the browser. They are not stored in this repository. Do not clear site data before recovering a saved world. Summoned creatures are temporary.
 
 For future changes, add an issue describing the feature and a short way to verify it on the tablet. Test with Chrome touch controls and confirm that existing builds still appear after loading the update.
+
+The block chip opens the materials drawer. **Swing** and **Spark** affect adventure challengers only; to remove an editable block, aim at it and deliberately tap **Break**. Challengers flash, recoil and disappear into particles when defeated. Ordinary island animals stay friendly.

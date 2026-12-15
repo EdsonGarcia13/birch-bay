@@ -6,7 +6,7 @@ export function canvasRenderer(chunks, palette){
  const rgb=(b,k)=>'rgb('+[b>>16,b>>8&255,b&255].map(x=>Math.min(255,Math.round(x*k))).join(',')+')';
  return {domElement,dispose(){},setSize(width,height){const s=Math.min(1,900/Math.max(1,width));w=domElement.width=Math.max(1,Math.round(width*s));h=domElement.height=Math.max(1,Math.round(height*s));previous=''},
  render(cam,hit,t,revision,stars=[],pets=[]){
-  const p=cam.position, yaw=cam.rotation.y,pitch=cam.rotation.x, k=[p.x,p.y,p.z,yaw,pitch,revision,hit?.cell.join(','),pets[0]?.x.toFixed(3)].join('/');
+  const p=cam.position, yaw=cam.rotation.y,pitch=cam.rotation.x, k=[p.x,p.y,p.z,yaw,pitch,revision,hit?.cell.join(','),Math.round(t/50)].join('/');
   if(k===previous||t-last<28)return;previous=k;last=t;
   const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch), f=h/2/Math.tan(cam.fov*Math.PI/360);
   const horizon=h/2+f*Math.tan(pitch);
