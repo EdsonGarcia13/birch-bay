@@ -1,0 +1,1 @@
+{"name":"birch-bay","private":true,"type":"module","scripts":{"build":"vite build && node pwa.mjs","dev":"vite --host 0.0.0.0","test":"node --test"},"dependencies":{"react":"^19.0.0","react-dom":"^19.0.0","three":"^0.180.0"},"devDependencies":{"vite":"^6.4.0"}}
