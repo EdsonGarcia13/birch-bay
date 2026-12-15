@@ -26,7 +26,7 @@ function App(){
  const [craftOpen,setCraftOpen]=useState(false),[bag,setBag]=useState({stock:{},unlocked:[]}),[toy,setToy]=useState(null),[swing,setSwing]=useState(0);
  const [material,setMaterial]=useState('grass'),[help,setHelp]=useState(false),[error,setError]=useState(false),[toast,setToast]=useState('Drag to look around'),[offline,setOffline]=useState(false),[stars,setStars]=useState(0),[flying,setFlying]=useState(false),[group,setGroup]=useState('Terrain');
  useEffect(()=>{
-  const notify=(msg,block,count,flight,craftState)=>{if(craftState)setBag(craftState);if(typeof flight==='boolean')setFlying(flight);if(typeof count==='number')setStars(count);if(block){setMaterial(block);setGroup('Terrain');setToy(null);return}if(!msg)return;if(/ hit · | defeated!|^Block destroyed/.test(msg))setImpact(v=>v+1);setToast(msg);clearTimeout(timer.current);timer.current=setTimeout(()=>setToast(''),1550);};
+  const notify=(msg,block,count,flight,craftState)=>{if(craftState)setBag(craftState);if(typeof flight==='boolean')setFlying(flight);if(typeof count==='number')setStars(count);if(block){setMaterial(block);setGroup('Terrain');setToy(null);return}if(!msg)return;if(/ hit · | defeated!| startled · unharmed|^Block destroyed/.test(msg))setImpact(v=>v+1);setToast(msg);clearTimeout(timer.current);timer.current=setTimeout(()=>setToast(''),1550);};
   let e;try{e=boot(mount.current,notify);engine.current=e;}catch(err){console.error(err);setError(true);}
   if('serviceWorker'in navigator&&import.meta.env.PROD){navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>setOffline(true)).catch(()=>{});}
   return ()=>{clearTimeout(timer.current);e?.destroy();}

@@ -12,9 +12,9 @@ export const creatureNames={horse:'Pony',dragon:'Sky dragon',mossling:'Mossling'
 export function hitCreature(from,dir,distance,entities,wall=Infinity){
  let best=null,bestT=Math.min(distance,wall);
  for(const e of entities){if(!e.hp)continue;
-  const dx=e.x-from.x,dy=e.y+(e.kind==='mossling'?1:.67)-from.y,dz=e.z-from.z;
+  const dx=e.x-from.x,dy=e.y+(e.centerY??(e.kind==='mossling'?1:.67))-from.y,dz=e.z-from.z;
   const t=dx*dir.x+dy*dir.y+dz*dir.z;
-  if(t>=0&&t<bestT&&dx*dx+dy*dy+dz*dz-t*t<.88*.88){best=e;bestT=t;}
+  if(t>=0&&t<bestT&&dx*dx+dy*dy+dz*dz-t*t<(e.radius??.88)**2){best=e;bestT=t;}
  }
  return best;
 }

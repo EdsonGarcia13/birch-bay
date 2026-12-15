@@ -97,7 +97,7 @@ export function boot(mount,notify){
  notify('',null,found.size);
  const player={...spawn}, motion={};resetMotion(motion);let yaw=-.16,pitch=-.24,paused=false,sel='grass',mx=0,mz=0,flying=false,vertical=0,lift=0,frame,when=performance.now();
  const dir=new T.Vector3(), origin=new T.Vector3(),keys=new Set();let edits=Object.keys(diff).length;
- const summons=[], shots=[], fragments=[];let riding=null,lastShot=-10,lastSwing=-10;
+ const summons=[], shots=[], fragments=[], petReacts=new Map();let riding=null,lastShot=-10,lastSwing=-10;
  function newEntity(kind,x,y,z,hp=0,parts=models[kind]){
   const e={kind,x,y,z,hp,parts,dir:1};
   if(context){e.mesh=new T.Group();for(const [px,py,pz,w,h,d,color] of parts){
@@ -166,7 +166,17 @@ export function boot(mount,notify){
   const reach=tool==='hammer'?3.3:4;
   const target=hitCreature(start,dir,reach,summons,wall);
   if(target)damage(target,tool==='hammer'||tool==='diamond sword'?2:1,start);
-  else notify(block&&wall<reach?'Aim at a creature, or use Break for blocks.':'Miss · Aim at a creature and get closer.');
+  else if(!reactToPet(start,dir,reach,wall))notify(block&&wall<reach?'Aim at a creature, or use Break for blocks.':'Miss · Aim at a creature and get closer.');
+ }
+ function reactToPet(from,direction,reach,wall){
+  const targets=pets.map(p=>({...p,hp:1,centerY:Math.max(...p.parts.map(piece=>piece[1]))*.6,radius:.58}));
+  const pet=hitCreature(from,direction,reach,targets,wall);
+  if(!pet)return false;
+  const dx=pet.x-from.x,dz=pet.z-from.z,d=Math.hypot(dx,dz)||1;
+  petReacts.set(pet.id,{until:activeTime+.42,dx:dx/d,dz:dz/d});
+  burst(pet.x,pet.y+.73,pet.z,0xffe690,6);
+  notify(pet.species[0].toUpperCase()+pet.species.slice(1)+' startled · unharmed');
+  return true;
  }
  function fire(){
   if(paused||riding?.kind!=='dragon'||activeTime-lastShot<.46)return;
@@ -180,6 +190,7 @@ export function boot(mount,notify){
    const step=dt*16, block=trace(world,p,p.velocity,step);
    const target=p.kind==='spark'&&hitCreature(p,p.velocity,step,summons,block?.distance??Infinity);
    if(target){damage(target,1,p);removeEntity(shots,p);continue;}
+   if(p.kind==='spark'&&reactToPet(p,p.velocity,step,block?.distance??Infinity)){removeEntity(shots,p);continue;}
    if(block){if(p.kind==='spark')burst(p.x,p.y,p.z,0xffc65d,5);removeEntity(shots,p);continue;}
    p.x+=p.velocity.x*step;p.y+=p.velocity.y*step;p.z+=p.velocity.z*step;p.life-=dt;
    if(p.life<=0)removeEntity(shots,p);
@@ -288,7 +299,13 @@ export function boot(mount,notify){
   cam.position.set(player.x,player.y+(riding?.kind==='horse'?2.2:riding?2:1.48),player.z);cam.rotation.set(pitch,yaw,0,'YXZ');cam.updateMatrixWorld();
   const hit=aim();outline.visible=!!hit&&!paused;if(hit)outline.position.set(hit.cell[0]+.5,hit.cell[1]+.5,hit.cell[2]+.5);
   if(!pets.length||(!paused&&activeTime>=nextPetFrame)){
-   nextPetFrame=activeTime+.10;pets=animals.map(a=>({...animalPose(a,world,activeTime),parts:a.parts}));
+   nextPetFrame=activeTime+.10;pets=animals.map(a=>{
+    const pose=animalPose(a,world,activeTime),react=petReacts.get(a.id);
+    let hop=0;
+    if(react&&activeTime<react.until){hop=Math.sin((react.until-activeTime)/.42*Math.PI);pose.x+=react.dx*.44*hop;pose.z+=react.dz*.44*hop;pose.y+=.28*hop;}
+    else if(react)petReacts.delete(a.id);
+    return {...pose,hop,id:a.id,species:a.species,parts:a.parts};
+   });
    if(animalViews)for(let i=0;i<pets.length;i++){const p=pets[i];animalViews[i].position.set(p.x,p.y,p.z);animalViews[i].rotation.y=p.dir<0?Math.PI:0;}
   }
   waves.offset.x=t*.000008;

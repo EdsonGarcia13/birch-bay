@@ -13,4 +13,4 @@ Builds, stars and crafting progress save locally in the browser. They are not st
 
 For future changes, add an issue describing the feature and a short way to verify it on the tablet. Test with Chrome touch controls and confirm that existing builds still appear after loading the update.
 
-The block chip opens the materials drawer. **Swing** and **Spark** affect adventure challengers only; to remove an editable block, aim at it and deliberately tap **Break**. Challengers flash, recoil and disappear into particles when defeated. Ordinary island animals stay friendly.
+The block chip opens the materials drawer. **Swing** and **Spark** affect adventure challengers only; to remove an editable block, aim at it and deliberately tap **Break**. Challengers flash, recoil and disappear into particles when defeated. Ordinary island animals hop when startled by a hit, then go back to wandering unharmed.
