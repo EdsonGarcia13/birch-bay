@@ -7,6 +7,8 @@ import {recipes,canCraft,cabinBlocks,playItems,craftLabels,stockNames} from './c
 import {totalStars} from './explore';
 import './style.css';
 const symbols={
+ hammer:'<path d="M6 20 15 8m-5-4 6-2 6 5-4 5-8-6z"/>',
+ spark:'<path d="m14 2-3 7 7-2-5 6 7 2-8 1-2 6-2-7-6-2 6-2z"/>',
  jump:'<path d="M12 20V4m-7 7 7-7 7 7"/>',
  down:'<path d="M12 4v16m-7-7 7 7 7-7"/>',
  sword:'<path d="m5 20 4-4m-3-4 6 6m-3-3 9-9 3-3-1 6-8 7"/>',
@@ -20,6 +22,7 @@ function Symbol({name}){return <svg aria-hidden="true" viewBox="0 0 24 24" fill=
 function Cube({name}){const color='#'+palette[name].toString(16).padStart(6,'0');return <svg aria-hidden="true" viewBox="0 0 40 40" fill={color}><path d="m20 3 16 8-16 9-16-9z"/><path d="m4 11 16 9v17L4 28z" style={{filter:'brightness(.83)'}}/><path d="m36 11-16 9v17l16-9z" style={{filter:'brightness(.65)'}}/><path d="m9 17 4 2v5l-4-2zm15 9 6-3v2l-6 3z" opacity=".19" fill="#fff"/></svg>}
 function App(){
  const mount=useRef(null), engine=useRef(null), drag=useRef(null), stick=useRef(null), knob=useRef(null), timer=useRef(null),heightTouches=useRef(new Map());
+ const [adventure,setAdventure]=useState(false),[ride,setRide]=useState(null);
  const [craftOpen,setCraftOpen]=useState(false),[bag,setBag]=useState({stock:{},unlocked:[]}),[toy,setToy]=useState(null),[swing,setSwing]=useState(0);
  const [material,setMaterial]=useState('grass'),[help,setHelp]=useState(false),[error,setError]=useState(false),[toast,setToast]=useState('Drag to look around'),[offline,setOffline]=useState(false),[stars,setStars]=useState(0),[flying,setFlying]=useState(false),[group,setGroup]=useState('Terrain');
  useEffect(()=>{
@@ -29,7 +32,7 @@ function App(){
   return ()=>{clearTimeout(timer.current);e?.destroy();}
  },[]);
  useEffect(()=>{engine.current?.select(material);},[material]);
- useEffect(()=>{engine.current?.pause(help||craftOpen);if(help||craftOpen){stick.current=null;drag.current=null;heightTouches.current.clear();if(knob.current)knob.current.style.transform='';}},[help,craftOpen]);
+ useEffect(()=>{engine.current?.pause(help||craftOpen||adventure);if(help||craftOpen||adventure){stick.current=null;drag.current=null;heightTouches.current.clear();if(knob.current)knob.current.style.transform='';}},[help,craftOpen,adventure]);
  const capture=(e)=>{e.currentTarget.setPointerCapture(e.pointerId);};
  const drive=(e,first=false)=>{
   if(first){if(stick.current!==null)return;capture(e);stick.current=e.pointerId;}if(stick.current!==e.pointerId)return;
@@ -64,7 +67,8 @@ function App(){
  };
  const runAction=(name,e)=>{
   if(name==='jump'){if(e.detail===0)engine.current?.jump();return;}
-  if(name==='place'&&toy){setSwing(n=>n+1);return;}
+  if(name==='place'&&ride==='dragon'){engine.current?.fire();return;}
+  if(name==='place'&&toy){setSwing(n=>n+1);engine.current?.attack(toy);return;}
   engine.current?.act(name);
  };
  const release=e=>{if(stick.current!==e.pointerId)return;stick.current=null;engine.current?.move(0,0);knob.current.style.transform='';};
@@ -72,8 +76,9 @@ function App(){
  <div className="world" ref={mount} onPointerDown={e=>{if(drag.current||e.button!==0)return;capture(e);drag.current=[e.pointerId,e.clientX,e.clientY];}} onPointerMove={e=>{const d=drag.current;if(!d||d[0]!==e.pointerId)return;engine.current?.look(e.clientX-d[1],e.clientY-d[2]);drag.current=[e.pointerId,e.clientX,e.clientY];}} onPointerUp={e=>{if(drag.current?.[0]===e.pointerId)drag.current=null;}} onLostPointerCapture={e=>{if(drag.current?.[0]===e.pointerId)drag.current=null;}}/>
  <header className="brand"><img src="./icon.svg" alt=""/><div><h1>Birch Bay</h1><p>Creative Island</p></div></header>
  <button className="help" aria-label="How to play" onClick={()=>setHelp(true)}>?</button>
- {!error&&<><div className={'starScore '+(stars===totalStars?'complete':'')} aria-label={stars+' of '+totalStars+' stars found'}><span aria-hidden="true">★</span> {stars}/{totalStars}</div><button className="craftOpen" onClick={()=>setCraftOpen(true)}><Symbol name="tool"/>Craft</button><span className="reticle" aria-hidden="true">+</span>
- {toy&&<div key={swing} className={'toy '+(toy==='diamond sword'?'diamond ':'')+(swing?'swing':'')} aria-hidden="true"><Symbol name="sword"/></div>}<div className={'toast '+(!toast?'hidden':'')} role="status">{toast}</div>
+ {!error&&<><div className={'starScore '+(stars===totalStars?'complete':'')} aria-label={stars+' of '+totalStars+' stars found'}><span aria-hidden="true">★</span> {stars}/{totalStars}</div><button className="craftOpen" onClick={()=>setCraftOpen(true)}><Symbol name="tool"/>Craft</button><button className="craftOpen adventureOpen" onClick={()=>setAdventure(true)}>✦ Adventure</button><span className="reticle" aria-hidden="true">+</span>
+ {ride&&<div className={'mountBadge '+ride} aria-label={ride==='horse'?'Riding pony':'Riding sky dragon'}>{ride==='horse'?'🐴':'🐲'}</div>}
+ {toy&&ride!=='dragon'&&<div key={swing} className={'toy '+(toy==='diamond sword'?'diamond ':'')+(swing?'swing':'')} aria-hidden="true"><Symbol name={toy==='hammer'?'hammer':'sword'}/></div>}<div className={'toast '+(!toast?'hidden':'')} role="status">{toast}</div>
  <div className="joystick" aria-label="Drag to move" onPointerDown={e=>drive(e,true)} onPointerMove={e=>drive(e)} onPointerUp={release} onLostPointerCapture={release} onPointerCancel={release}>
  {['up','right','down','left'].map(d=><i className={d} key={d}/>)}<span className="knob" ref={knob}/></div>
  <button className="flightToggle" aria-pressed={flying} onClick={switchFlight}><Symbol name="wings"/>{flying?'Land':'Fly'}</button>
@@ -83,7 +88,18 @@ function App(){
  {group==='Cabin'&&unlockedCabin.includes('door')&&!toy&&<button className="useDoor" onClick={()=>engine.current?.act('use')}><Symbol name="door"/>Use door</button>}</div>
  <section className={'actions '+(flying?'inFlight':'')} aria-label="Actions">
  {flying&&[1,-1].map(v=><button key={v} className="altitude" onPointerDown={e=>altitude(e,v)} onPointerUp={releaseAltitude} onPointerCancel={releaseAltitude} onLostPointerCapture={releaseAltitude}><Symbol name={v>0?'jump':'down'}/><span>{v>0?'Up':'Down'}</span></button>)}
- {(flying?['break','place']:['jump','break','place']).map(name=><button key={name} className={name} onPointerDown={name==='jump'?e=>{if(activatesOnPress(e)){e.preventDefault();engine.current?.jump();}}:undefined} onClick={e=>runAction(name,e)} disabled={name==='place'&&group==='Cabin'&&!unlockedCabin.length&&!toy}><Symbol name={name==='place'&&toy?'sword':name}/><span>{name==='place'&&toy?'Swing':name}</span></button>)}</section></>}
+ {(flying?['break','place']:['jump','break','place']).map(name=><button key={name} className={name} onPointerDown={name==='jump'?e=>{if(activatesOnPress(e)){e.preventDefault();engine.current?.jump();}}:undefined} onClick={e=>runAction(name,e)} disabled={name==='place'&&group==='Cabin'&&!unlockedCabin.length&&!toy&&ride!=='dragon'}><Symbol name={name==='place'?(ride==='dragon'?'spark':toy==='hammer'?'hammer':toy?'sword':name):name}/><span>{name==='place'?(ride==='dragon'?'Spark':toy?'Swing':name):name}</span></button>)}</section></>}
+ {adventure&&!error&&<div className="shade"><section className="sheet adventureSheet" role="dialog" aria-modal="true" aria-label="Adventure">
+ <div className="craftHeader"><h2>Adventure</h2><button className="closeBench" onClick={()=>setAdventure(false)} aria-label="Close adventure">×</button></div>
+ <p>Summon a friend on open ground ahead, then mount it. Challengers only appear when you summon them. They never hurt you or break your builds.</p>
+ <div className="adventureGrid">
+ {[['horse','🐴 Pony'],['dragon','🐲 Sky dragon'],['mossling','🌱 Mossling'],['pebble','🪨 Pebble golem']].map(([kind,label])=><button key={kind} onClick={()=>{engine.current?.summon(kind);setAdventure(false);}}>{label}</button>)}
+ <button onClick={()=>{setAdventure(false);setRide(engine.current?.mountRide()??null);}}>{ride?'Dismount':'Mount nearby'}</button>
+ <button onClick={()=>{setRide(null);engine.current?.dismiss();setAdventure(false);}}>Clear summoned</button>
+ <button onClick={()=>{setToy('wood sword');setSwing(0);setAdventure(false);}}>Equip sword</button>
+ <button onClick={()=>{setToy('hammer');setSwing(0);setAdventure(false);}}>Equip hammer</button>
+ </div><p className="tip">Ride with the stick. On a dragon, hold Up or Down and tap Spark. On foot, aim the + at a challenger and tap Swing. You can keep building when you put the tools away.</p>
+ </section></div>}
  {craftOpen&&!error&&<div className="shade"><section className="sheet craftSheet" role="dialog" aria-modal="true" aria-label="Crafting bench">
  <div className="craftHeader"><h2>Crafting bench</h2><button className="closeBench" onClick={()=>setCraftOpen(false)} aria-label="Close crafting bench">×</button></div>
  <p>Break wood, stone, sand or diamond blocks to refill your supplies. Craft a cabin piece once and build with it as often as you like.</p>

@@ -3,9 +3,10 @@ import {doorInfo,fullBlock,shapeFor} from './pieces.js';
 import {readCraft,makeCraft,harvest,craftKey,craftLabels} from './craft.js';
 import {canvasRenderer} from './canvas';
 import {resetMotion,queueJump,stepPlayer} from './motion';
+import {models,creatureNames,hitCreature} from './adventure.js';
 import {animalModels,animalPose} from './animals';
 import {getStars,starLocations,touchesStar,starStorageKey,totalStars} from './explore';
-import {key,island,materials,palette,spawn,trace,collides,overlaps,readSave,canEdit,worldLimit,buildTop} from './world.js';
+import {key,island,materials,palette,spawn,trace,collides,overlaps,readSave,canEdit,worldLimit,buildTop,topBlock} from './world.js';
 const faces=[
  [[1,0,0],[[1,0,1],[1,0,0],[1,1,0],[1,1,1]],.87],
  [[-1,0,0],[[0,0,0],[0,0,1],[0,1,1],[0,1,0]],.72],
@@ -96,6 +97,89 @@ export function boot(mount,notify){
  notify('',null,found.size);
  const player={...spawn}, motion={};resetMotion(motion);let yaw=-.16,pitch=-.24,paused=false,sel='grass',mx=0,mz=0,flying=false,vertical=0,lift=0,frame,when=performance.now();
  const dir=new T.Vector3(), origin=new T.Vector3(),keys=new Set();let edits=Object.keys(diff).length;
+ const summons=[], shots=[];let riding=null,lastShot=-10,lastSwing=-10;
+ function newEntity(kind,x,y,z,hp=0){
+  const parts=models[kind], e={kind,x,y,z,hp,parts,dir:1};
+  if(context){e.mesh=new T.Group();for(const [px,py,pz,w,h,d,color] of parts){
+   const part=new T.Mesh(boxes,new T.MeshBasicMaterial({color}));part.position.set(px,py,pz);part.scale.set(w,h,d);e.mesh.add(part);
+  }scene.add(e.mesh);}return e;
+ }
+ function removeEntity(list,e){
+  const i=list.indexOf(e);if(i>=0)list.splice(i,1);
+  if(e.mesh){scene.remove(e.mesh);e.mesh.traverse(o=>o.material?.dispose());}
+  revision++;
+ }
+ function summon(kind){
+  if(!creatureNames[kind])return;
+  const target=kind==='mossling'||kind==='pebble';
+  if(target&&summons.filter(e=>e.hp).length>=6){notify('Six challengers are already on the island');return;}
+  const previous=!target&&summons.find(e=>e.kind===kind);
+  if(previous===riding&&riding){notify('Dismount first to resummon your ride.');return;}
+  for(const n of [3,4.5,2.3]){
+   const x=player.x-Math.sin(yaw)*n,z=player.z-Math.cos(yaw)*n,y=topBlock(world,Math.floor(x),Math.floor(z))+1;
+   if(y<2||Math.abs(y-player.y)>3||summons.some(e=>Math.hypot(x-e.x,z-e.z)<1))continue;
+   if(previous)removeEntity(summons,previous);
+   summons.push(newEntity(kind,x,y,z,target?(kind==='pebble'?3:2):0));revision++;
+   notify(creatureNames[kind]+' appeared!');return;
+  }notify('Aim toward open ground to summon.');
+ }
+ function mountRide(){
+  if(riding){const old=riding;riding=null;if(flying&&old.kind==='dragon'){flying=false;vertical=0;resetMotion(motion);}notify('Dismounted',null,null,flying);return null;}
+  riding=summons.filter(e=>!e.hp).sort((a,b)=>Math.hypot(a.x-player.x,a.y-player.y,a.z-player.z)-Math.hypot(b.x-player.x,b.y-player.y,b.z-player.z))[0];
+  if(!riding||Math.hypot(riding.x-player.x,riding.y-player.y,riding.z-player.z)>5){riding=null;notify('Summon a pony or dragon close by first.');return null;}
+  if(riding.kind==='dragon'&&!flying){flying=true;lift=.27;resetMotion(motion);}
+  if(riding.kind==='horse'&&flying){flying=false;vertical=0;resetMotion(motion);}
+  notify(riding.kind==='dragon'?'Dragon mounted! Hold Up to climb.':'Pony mounted. Use the stick to ride.',null,null,flying);return riding.kind;
+ }
+ function dismiss(){
+  if(riding)mountRide();
+  for(const e of [...summons])removeEntity(summons,e);
+  for(const e of [...shots])removeEntity(shots,e);
+  notify('Adventure cleared. Your builds are safe.');
+ }
+ function damage(target,n){target.hp-=n;
+  if(target.hp<=0){notify(creatureNames[target.kind]+' scampered away!');removeEntity(summons,target);}
+  else {target.waitUntil=activeTime+.6;notify(creatureNames[target.kind]+' recoils! '+target.hp+' left');}
+ }
+ function attack(tool){
+  if(paused||activeTime-lastSwing<.26)return;
+  lastSwing=activeTime;cam.getWorldDirection(dir);const start=cam.position;
+  const block=trace(world,start,dir),wall=block?.distance??Infinity;
+  const reach=tool==='hammer'?3.3:4;
+  const target=hitCreature(start,dir,reach,summons,wall);
+  if(target)damage(target,tool==='hammer'||tool==='diamond sword'?2:1);
+  else if(summons.some(e=>e.hp))notify('Aim at the creature and get closer.');
+ }
+ function fire(){
+  if(paused||riding?.kind!=='dragon'||activeTime-lastShot<.46)return;
+  lastShot=activeTime;cam.getWorldDirection(dir);notify('Spark!');
+  const {x,y,z}=cam.position,e=newEntity('spark',x+dir.x*.6,y+dir.y*.6,z+dir.z*.6);
+  e.velocity=dir.clone();e.life=1;shots.push(e);revision++;
+ }
+ function updateAdventure(dt){
+  if(riding){riding.x=player.x;riding.y=player.y;riding.z=player.z;}
+  for(const p of [...shots]){
+   const step=dt*16, block=trace(world,p,p.velocity,step);
+   if(block){removeEntity(shots,p);continue;}
+   const target=p.kind==='spark'&&hitCreature(p,p.velocity,step,summons);
+   if(target){damage(target,1);removeEntity(shots,p);continue;}
+   p.x+=p.velocity.x*step;p.y+=p.velocity.y*step;p.z+=p.velocity.z*step;p.life-=dt;
+   if(p.life<=0)removeEntity(shots,p);
+  }
+  for(const e of summons){
+   if(!e.hp||activeTime<(e.waitUntil??0))continue;
+   const dx=player.x-e.x,dz=player.z-e.z,n=Math.hypot(dx,dz);
+   if(n<1.7&&e.kind==='mossling'&&Math.abs(e.y-player.y)<1.5){
+    const puff=newEntity('puff',e.x,e.y+1.5,e.z);puff.velocity=new T.Vector3(0,.14,0);puff.life=.3;shots.push(puff);
+    e.waitUntil=activeTime+3;notify('Mossling puff! Your island is safe.');continue;
+   }
+   if(n<1.9||n>5.5||Math.abs(e.y-player.y)>1.5)continue;
+   const speed=dt*(e.kind==='mossling'?1.0:.48),x=e.x+dx/n*speed,z=e.z+dz/n*speed;
+   const y=topBlock(world,Math.floor(x),Math.floor(z))+1;
+   if(y>=2&&Math.abs(y-e.y)<.2&&!collides(world,{x,y,z})){e.x=x;e.z=z;e.dir=dx<0?-1:1;revision++;}
+  }
+  for(const p of [...summons,...shots])if(p.mesh){p.mesh.position.set(p.x,p.y,p.z);p.mesh.visible=p!==riding;}
+ }
  function resize(){const w=mount.clientWidth,h=mount.clientHeight||1;cam.aspect=w/h;cam.updateProjectionMatrix();gl.setSize(w,h)}
  const ro=new ResizeObserver(resize);ro.observe(mount);resize();
  function home(){Object.assign(player,spawn);for(let y=3;y<buildTop+2&&collides(world,player);y++)player.y=y+1;resetMotion(motion);yaw=-.16;pitch=-.24}
@@ -104,6 +188,7 @@ export function boot(mount,notify){
  function select(b){if(materials.includes(b))sel=b;}
  function fly(){
   if(paused)return;
+  if(riding?.kind==='horse'){notify('Dismount the pony before flying.');return;}
   flying=!flying;vertical=0;lift=flying?.27:0;
   resetMotion(motion);notify(flying?'Flight on':'Flight off',null,null,flying);
  }
@@ -164,8 +249,8 @@ export function boot(mount,notify){
    const x=mx+(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0);
    const z=mz+(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0);
    const climb=(keys.has('Space')?1:0)-((keys.has('ShiftLeft')||keys.has('ShiftRight'))?1:0);
-   stepPlayer(player,motion,world,dt,x,z,yaw,flying?{vertical:Math.max(-1,Math.min(1,vertical+climb+(lift>0?1:0)))}:null);
-   lift=Math.max(0,lift-dt);activeTime+=dt;
+   stepPlayer(player,motion,world,dt*(riding?.kind==='horse'?1.38:riding?.kind==='dragon'?1.23:1),x,z,yaw,flying?{vertical:Math.max(-1,Math.min(1,vertical+climb+(lift>0?1:0)))}:null);
+   lift=Math.max(0,lift-dt);activeTime+=dt;updateAdventure(dt);
    for(const gem of stars)if(!found.has(gem.id)&&touchesStar(player,gem)){
     found.add(gem.id);gemObjects[gem.id].visible=false;revision++;
     try{storage.setItem(starStorageKey,JSON.stringify([...found]));}catch{}
@@ -173,7 +258,7 @@ export function boot(mount,notify){
    }
    if(player.y<.15||Math.abs(player.x)>worldLimit+5||Math.abs(player.z)>worldLimit+5){home();notify('Back on the island')}
   }
-  cam.position.set(player.x,player.y+1.48,player.z);cam.rotation.set(pitch,yaw,0,'YXZ');cam.updateMatrixWorld();
+  cam.position.set(player.x,player.y+(riding?.kind==='horse'?2.2:riding?2:1.48),player.z);cam.rotation.set(pitch,yaw,0,'YXZ');cam.updateMatrixWorld();
   const hit=aim();outline.visible=!!hit&&!paused;if(hit)outline.position.set(hit.cell[0]+.5,hit.cell[1]+.5,hit.cell[2]+.5);
   if(!pets.length||(!paused&&activeTime>=nextPetFrame)){
    nextPetFrame=activeTime+.10;pets=animals.map(a=>({...animalPose(a,world,activeTime),parts:a.parts}));
@@ -181,8 +266,8 @@ export function boot(mount,notify){
   }
   waves.offset.x=t*.000008;
   if(context){for(let i=0;i<stars.length;i++)if(gemObjects[i].visible){gemObjects[i].rotation.y=t*.002;gemObjects[i].position.y=stars[i].y+Math.sin(t*.004+i)*.10;}gl.render(scene,cam);}
-  else gl.render(cam,hit,t,revision,stars.filter(star=>!found.has(star.id)),pets);frame=requestAnimationFrame(loop);
+  else gl.render(cam,hit,t,revision,stars.filter(star=>!found.has(star.id)),[...pets,...summons.filter(e=>e!==riding),...shots]);frame=requestAnimationFrame(loop);
  }
  frame=requestAnimationFrame(loop);
- return {act,craft,select,home,fly,setVertical,move:(x,z)=>{mx=x;mz=z},look:(x,y)=>{yaw-=x*.005;pitch=Math.max(-1.47,Math.min(1.47,pitch-y*.005));},jump:()=>{if(!paused)queueJump(motion)},pause:(p)=>{paused=p;clear();},destroy:()=>{cancelAnimationFrame(frame);ro.disconnect();removeEventListener('keydown',onKey);removeEventListener('keyup',offKey);removeEventListener('blur',clear);scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});tiles.dispose();waves.dispose();gl.dispose();gl.domElement.remove();}};
+ return {act,craft,select,home,fly,setVertical,summon,mountRide,dismiss,attack,fire,move:(x,z)=>{mx=x;mz=z},look:(x,y)=>{yaw-=x*.005;pitch=Math.max(-1.47,Math.min(1.47,pitch-y*.005));},jump:()=>{if(!paused)queueJump(motion)},pause:(p)=>{paused=p;clear();},destroy:()=>{cancelAnimationFrame(frame);ro.disconnect();removeEventListener('keydown',onKey);removeEventListener('keyup',offKey);removeEventListener('blur',clear);scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});tiles.dispose();waves.dispose();gl.dispose();gl.domElement.remove();}};
 }

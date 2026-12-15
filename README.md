@@ -1,10 +1,14 @@
 # Birch Bay
 
-Original block-building island for creative play on desktop and Android. No accounts inside the game, ads, or chat.
+Private, original block-building island for touch and desktop. Explore, collect stars, craft, and build. In Adventure, summon a pony or sky dragon and then choose **Mount nearby**. The dragon can climb, descend and fire harmless sparks. Summon a Mossling or Pebble Golem for optional pretend combat using a sword or hammer. Challengers do not hurt the player or destroy builds. **Clear summoned** is not a world reset.
 
-- `npm ci` to install dependencies
-- `npm run dev` to start locally
-- `npm test` to run tests
-- `npm run build` to build the PWA
+```sh
+npm ci
+npm test
+npm run dev
+npm run build
+```
 
-Use GitHub Issues to track future ideas and test results. The published game stays private. Browser saves (builds, stars and recipes) are local to each device and are not uploaded to GitHub.
+Builds, stars and crafting progress save locally in the browser. They are not stored in this repository. Do not clear site data before recovering a saved world. Summoned creatures are temporary.
+
+For future changes, add an issue describing the feature and a short way to verify it on the tablet. Test with Chrome touch controls and confirm that existing builds still appear after loading the update.

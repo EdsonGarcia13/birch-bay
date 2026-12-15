@@ -68,7 +68,7 @@ export function trace(world,p,d,reach=7){
  let cell=grid(p.x,p.y,p.z),prev=cell;
  for(let t=.04;t<=reach;t+=.04){const x=p.x+d.x*t,y=p.y+d.y*t,z=p.z+d.z*t,next=grid(x,y,z);
  if(next.some((a,i)=>a!==cell[i])){prev=cell;cell=next;}
- const b=world.get(key(...cell));if(prev!==cell&&b&&contains(b,cell,x,y,z))return {cell,prev};}
+ const b=world.get(key(...cell));if(prev!==cell&&b&&contains(b,cell,x,y,z))return {cell,prev,distance:t};}
  return null;
 }
 function contains(b,[x,y,z],px,py,pz){
