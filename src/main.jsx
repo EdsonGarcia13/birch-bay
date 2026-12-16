@@ -2,8 +2,10 @@ import React,{useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {boot} from './engine';
 import {materialGroups,palette} from './world';
-import {activatesOnPress} from './motion';
-import {recipes,canCraft,cabinBlocks,playItems,craftLabels,stockNames} from './craft';
+import {islands,labels} from './archipelago.js';
+import {rides,ship} from './rides.js';
+import {creatureNames} from './adventure.js';
+
 import {totalStars} from './explore';
 import './style.css';
 const symbols={
@@ -19,103 +21,145 @@ const symbols={
  place:'<path d="m11 3 8 4v8l-8 5-8-5V7l8-4Zm-8 4 8 5 8-5m-8 5v8m10-5v7m-3-3h6"/>'
 };
 function Symbol({name}){return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{__html:symbols[name]}}/>}
-function Cube({name}){const color='#'+palette[name].toString(16).padStart(6,'0');return <svg aria-hidden="true" viewBox="0 0 40 40" fill={color}><path d="m20 3 16 8-16 9-16-9z"/><path d="m4 11 16 9v17L4 28z" style={{filter:'brightness(.83)'}}/><path d="m36 11-16 9v17l16-9z" style={{filter:'brightness(.65)'}}/><path d="m9 17 4 2v5l-4-2zm15 9 6-3v2l-6 3z" opacity=".19" fill="#fff"/></svg>}
+const extraIcons={
+ map:'<path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/>',
+ paw:'<g fill="currentColor" stroke="none"><ellipse cx="4" cy="10" rx="2.5" ry="3.4"/><ellipse cx="9" cy="5.5" rx="2.6" ry="3.5"/><ellipse cx="15.5" cy="5.5" rx="2.6" ry="3.5"/><ellipse cx="20" cy="10" rx="2.5" ry="3.4"/><path d="M5 16Q12 4 19 16Q23 24 12 21Q1 24 5 16Z"/></g>',
+ pause:'<path d="M7 5v14m10-14v14" stroke-width="5"/>',
+ undo:'<path d="m8 4-6 6 6 6M2 10h12q8 0 7 10"/>',
+ bag:'<path d="M8 6V3h8v3M4 20V10q0-4 4-4h8q4 0 4 4v10q0 2-2 2H6q-2 0-2-2zm4 1v-7h8v7M11 14v2"/>',
+ boat:'<path d="M2 15h20l-4 6H6zM12 2v13M9 5l-5 7h5zm6 1v6h5z"/>',
+ star:'<path fill="#ffce4a" stroke="#ffe89b" stroke-width="1.4" d="m12 1 3.4 7 7.6 1-5.5 5.6 1.3 7.4-6.8-3.6L5.2 22l1.3-7.4L1 9l7.6-1z"/>'
+};
+Object.assign(symbols,extraIcons);
+function Tile({name}){
+ const color='#'+palette[name].toString(16).padStart(6,'0');
+ const grass=name==='grass';
+ return <svg aria-hidden="true" viewBox="0 0 40 40" fill={color}>
+  <path d="m20 1 18 9-18 10-18-10z" style={{filter:'brightness(1.18)'}}/>
+  <g fill={grass?'#b1774b':color}>
+  <path d="m2 10 18 10v19L2 29z"/><path d="m20 20 18-10v19L20 39z" style={{filter:'brightness(.69)'}}/>
+  </g>
+  {grass&&<><path d="M2 10l18 10v6l-6-3v3l-5-3v-4l-7-4z"/><path d="m20 20 18-10v7l-5 3v3l-5 3v-3l-8 4z" fill="#4e9241"/></>}
+  <path d="m6 20 5 3v4l-5-3zm9 9 3 2v4l-3-2zm8-1 7-4v3l-7 4zm9-9 4-2v4l-4 2z" fill="#38232c" opacity=".22"/>
+  <path d="m9 10 5-3 5 3-5 3zm10 3 3-2 4 2-3 2zm0-8 3-1 4 2-3 2z" fill="white" opacity=".24"/>
+ </svg>
+}
+const names={inventory:'Mochila',pets:'Monturas y barcos',map:'Mapa de las islas',pause:'Pausa'};
+
 function App(){
- const mount=useRef(null), engine=useRef(null), drag=useRef(null), stick=useRef(null), knob=useRef(null), timer=useRef(null),heightTouches=useRef(new Map());
- const [adventure,setAdventure]=useState(false),[ride,setRide]=useState(null),[drawer,setDrawer]=useState(false),[impact,setImpact]=useState(0);
- const [craftOpen,setCraftOpen]=useState(false),[bag,setBag]=useState({stock:{},unlocked:[]}),[toy,setToy]=useState(null),[swing,setSwing]=useState(0);
- const [material,setMaterial]=useState('grass'),[help,setHelp]=useState(false),[error,setError]=useState(false),[toast,setToast]=useState('Drag to look around'),[offline,setOffline]=useState(false),[stars,setStars]=useState(0),[flying,setFlying]=useState(false),[group,setGroup]=useState('Terrain');
+ const mount=useRef(null),engine=useRef(null),stick=useRef(null),knob=useRef(null),drag=useRef(null),timer=useRef(null),heightTouches=useRef(new Map()),hold=useRef(null);
+ const [panel,open]=useState(''),[material,select]=useState('grass'),[hot,setHot]=useState(['grass','wood','stone','brick','glass']),[group,setGroup]=useState('Terreno');
+ const [toast,message]=useState(''),[error,failed]=useState(false),[stars,score]=useState(0),[ride,setRide]=useState(null),[flying,setFlying]=useState(false),[toy,equip]=useState(''),[brush,size]=useState(1),[dusk,light]=useState(false),[locationInfo,track]=useState({x:.5,z:10.5,yaw:0}),[offline,cache]=useState(false);
+ function choose(m){
+  equip('');select(m);setHot(list=>list.includes(m)?list:[m,...list.slice(0,4)]);
+  setGroup(Object.keys(materialGroups).find(k=>materialGroups[k].includes(m))??'Terreno');
+  open('');
+ }
+ function stop(){clearInterval(hold.current);hold.current=null}
  useEffect(()=>{
-  const notify=(msg,block,count,flight,craftState)=>{if(craftState)setBag(craftState);if(typeof flight==='boolean')setFlying(flight);if(typeof count==='number')setStars(count);if(block){setMaterial(block);setGroup('Terrain');setToy(null);return}if(!msg)return;if(/ hit · | defeated!| startled · unharmed|^Block destroyed/.test(msg))setImpact(v=>v+1);setToast(msg);clearTimeout(timer.current);timer.current=setTimeout(()=>setToast(''),1550);};
-  let e;try{e=boot(mount.current,notify);engine.current=e;}catch(err){console.error(err);setError(true);}
-  if('serviceWorker'in navigator&&import.meta.env.PROD){navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>setOffline(true)).catch(()=>{});}
-  return ()=>{clearTimeout(timer.current);e?.destroy();}
- },[]);
- useEffect(()=>{engine.current?.select(material);},[material]);
- useEffect(()=>{engine.current?.pause(help||craftOpen||adventure);if(help||craftOpen||adventure){stick.current=null;drag.current=null;heightTouches.current.clear();if(knob.current)knob.current.style.transform='';}},[help,craftOpen,adventure]);
- const capture=(e)=>{e.currentTarget.setPointerCapture(e.pointerId);};
- const drive=(e,first=false)=>{
-  if(first){if(stick.current!==null)return;capture(e);stick.current=e.pointerId;}if(stick.current!==e.pointerId)return;
-  const r=e.currentTarget.getBoundingClientRect(), rx=e.clientX-r.left-r.width/2, rz=e.clientY-r.top-r.height/2, n=Math.max(r.width*.31,Math.hypot(rx,rz));
-  const x=Math.abs(rx/n)<.1?0:rx/n,z=Math.abs(rz/n)<.1?0:rz/n;
-  engine.current?.move(x,-z);knob.current.style.transform='translate('+x*r.width*.27+'px,'+z*r.height*.27+'px)';
- };
- const altitude=(e,v)=>{
-  if(!activatesOnPress(e))return;
-  e.preventDefault();capture(e);
-  heightTouches.current.set(e.pointerId,v);
-  engine.current?.setVertical([...heightTouches.current.values()].reduce((a,b)=>a+b,0));
- };
- const releaseAltitude=e=>{
-  heightTouches.current.delete(e.pointerId);
-  engine.current?.setVertical([...heightTouches.current.values()].reduce((a,b)=>a+b,0));
- };
- const switchFlight=()=>{heightTouches.current.clear();engine.current?.fly();};
- const unlockedCabin=cabinBlocks.filter(b=>bag.unlocked.includes(b));
- const tray=name=>name==='Cabin'?unlockedCabin:materialGroups[name];
- const chooseGroup=name=>{setGroup(name);setToy(null);const tiles=tray(name);if(tiles.length&&!tiles.includes(material))setMaterial(tiles[0]);};
- const pickRecipe=(id,close)=>{
-  if(close) setCraftOpen(false);
-  if(playItems.includes(id)){setToy(id);setSwing(0);return;}
-  setToy(null);setGroup('Cabin');setMaterial(id);
- };
- const onRecipe=recipe=>{
-  if(bag.unlocked.includes(recipe.id)){pickRecipe(recipe.id,true);return;}
-  if(engine.current?.craft(recipe.id)){
-   pickRecipe(recipe.id,false);
+  function notify(msg,block,count,flight,bag,mountKind){
+   if(typeof count==='number')score(count);
+   if(typeof flight==='boolean')setFlying(flight);
+   if(mountKind!==undefined)setRide(mountKind);
+   if(block)choose(block);
+   if(msg){message(msg);clearTimeout(timer.current);timer.current=setTimeout(()=>message(''),1550)}
   }
+  try{engine.current=boot(mount.current,notify)}catch(e){console.error(e);failed(true)}
+  const tick=setInterval(()=>{if(engine.current)track(engine.current.position())},350);
+  if('serviceWorker'in navigator&&import.meta.env.PROD&&location.hostname!=='appassets.androidplatform.net')navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>cache(true)).catch(()=>{});
+  function escape(e){if(e.key==='Escape'||e.detail==='back')open(v=>v?'':'pause')}
+  const hide=()=>{if(document.hidden)open('pause')};
+  window.addEventListener('keydown',escape);window.addEventListener('gameback',escape);document.addEventListener('visibilitychange',hide);window.addEventListener('blur',stop);
+  return ()=>{stop();clearInterval(tick);clearTimeout(timer.current);engine.current?.destroy();window.removeEventListener('keydown',escape);window.removeEventListener('gameback',escape);window.removeEventListener('blur',stop);document.removeEventListener('visibilitychange',hide)}
+ },[]);
+ useEffect(()=>{engine.current?.select(material)},[material]);
+ useEffect(()=>{engine.current?.pause(!!panel);if(panel){stop();stick.current=null;drag.current=null;heightTouches.current.clear();if(knob.current)knob.current.style.transform=''}},[panel]);
+ const game=()=>engine.current;
+ const capture=e=>e.currentTarget.setPointerCapture(e.pointerId);
+ const drive=(e,first=false)=>{
+  if(first){if(stick.current!==null)return;capture(e);stick.current=e.pointerId}
+  if(stick.current!==e.pointerId)return;
+  const r=e.currentTarget.getBoundingClientRect(),rx=e.clientX-r.left-r.width/2,rz=e.clientY-r.top-r.height/2,n=Math.max(r.width*.31,Math.hypot(rx,rz));
+  const x=Math.abs(rx/n)<.1?0:rx/n,z=Math.abs(rz/n)<.1?0:rz/n;
+  game()?.move(x,-z);knob.current.style.transform='translate('+x*r.width*.27+'px,'+z*r.height*.27+'px)';
  };
- const runAction=(name,e)=>{
-  if(name==='jump'){if(e.detail===0)engine.current?.jump();return;}
-  if(name==='place'&&ride==='dragon'){engine.current?.fire();return;}
-  if(name==='place'&&toy){setSwing(n=>n+1);engine.current?.attack(toy);return;}
-  engine.current?.act(name);
- };
- const release=e=>{if(stick.current!==e.pointerId)return;stick.current=null;engine.current?.move(0,0);knob.current.style.transform='';};
- return <main className="game" aria-label="Birch Bay creative game">
- <div className="world" ref={mount} onPointerDown={e=>{if(drawer)setDrawer(false);if(drag.current||e.button!==0)return;capture(e);drag.current=[e.pointerId,e.clientX,e.clientY];}} onPointerMove={e=>{const d=drag.current;if(!d||d[0]!==e.pointerId)return;engine.current?.look(e.clientX-d[1],e.clientY-d[2]);drag.current=[e.pointerId,e.clientX,e.clientY];}} onPointerUp={e=>{if(drag.current?.[0]===e.pointerId)drag.current=null;}} onLostPointerCapture={e=>{if(drag.current?.[0]===e.pointerId)drag.current=null;}}/>
- <header className="brand"><img src="./icon.svg" alt=""/><div><h1>Birch Bay</h1><p>Creative Island</p></div></header>
- <button className="help" aria-label="How to play" onClick={()=>setHelp(true)}>?</button>
- {!error&&<><div className={'starScore '+(stars===totalStars?'complete':'')} aria-label={stars+' of '+totalStars+' stars found'}><span aria-hidden="true">★</span> {stars}/{totalStars}</div><button className="craftOpen" onClick={()=>setCraftOpen(true)}><Symbol name="tool"/>Craft</button><button className="craftOpen adventureOpen" onClick={()=>setAdventure(true)}>✦ Adventure</button><span key={impact} className={'reticle '+(impact?'impact':'')} aria-hidden="true">+</span>
- {ride&&<div className={'mountBadge '+ride} aria-label={ride==='horse'?'Riding pony':'Riding sky dragon'}>{ride==='horse'?'🐴':'🐲'}</div>}
- {toy&&ride!=='dragon'&&<div key={swing} className={'toy '+(toy==='diamond sword'?'diamond ':'')+(swing?'swing':'')} aria-hidden="true"><Symbol name={toy==='hammer'?'hammer':'sword'}/></div>}<div className={'toast '+(!toast?'hidden':'')} role="status">{toast}</div>
- <div className="joystick" aria-label="Drag to move" onPointerDown={e=>drive(e,true)} onPointerMove={e=>drive(e)} onPointerUp={release} onLostPointerCapture={release} onPointerCancel={release}>
- {['up','right','down','left'].map(d=><i className={d} key={d}/>)}<span className="knob" ref={knob}/></div>
- <button className="flightToggle" aria-pressed={flying} onClick={switchFlight}><Symbol name="wings"/>{flying?'Land':'Fly'}</button>
- <div className="kit" aria-label="Building materials">
- {drawer&&<section className="materialsDrawer" aria-label="Material drawer">
- <div className="kitTabs">{[...Object.keys(materialGroups),'Cabin'].map(g=><button key={g} aria-pressed={group===g} onClick={()=>chooseGroup(g)}>{g}</button>)}</div>
- <div className="tray" aria-label="Building blocks">{tray(group).length?tray(group).map(m=><button key={m} aria-label={craftLabels[m]??m} aria-pressed={!toy&&material===m} title={craftLabels[m]??m} onClick={()=>{setToy(null);setMaterial(m);setDrawer(false);}}><Cube name={m}/></button>):<button className="craftHint" onClick={()=>{setDrawer(false);setCraftOpen(true);}}>Craft cabin pieces</button>}</div></section>}
- <div className="kitDock"><button className="blockChip" aria-expanded={drawer} aria-label="Choose building block" onClick={()=>setDrawer(v=>!v)}>{toy?<Symbol name={toy==='hammer'?'hammer':'sword'}/>:<Cube name={material}/>}<span>{toy?'Tools':craftLabels[material]??material}</span><span aria-hidden="true">{drawer?'⌄':'⌃'}</span></button>
- {unlockedCabin.includes('door')&&!toy&&<button className="useDoor" onClick={()=>{setDrawer(false);engine.current?.act('use')}}><Symbol name="door"/>Door</button>}</div></div>
- <section className={'actions '+(flying?'inFlight':'')} aria-label="Actions">
- {flying&&[1,-1].map(v=><button key={v} className="altitude" onPointerDown={e=>altitude(e,v)} onPointerUp={releaseAltitude} onPointerCancel={releaseAltitude} onLostPointerCapture={releaseAltitude}><Symbol name={v>0?'jump':'down'}/><span>{v>0?'Up':'Down'}</span></button>)}
- {(flying?['break','place']:['jump','break','place']).map(name=><button key={name} className={name} onPointerDown={name==='jump'?e=>{if(activatesOnPress(e)){e.preventDefault();engine.current?.jump();}}:undefined} onClick={e=>runAction(name,e)} disabled={name==='place'&&group==='Cabin'&&!unlockedCabin.length&&!toy&&ride!=='dragon'}><Symbol name={name==='place'?(ride==='dragon'?'spark':toy==='hammer'?'hammer':toy?'sword':name):name}/><span>{name==='place'?(ride==='dragon'?'Spark':toy?'Swing':name):name}</span></button>)}</section></>}
- {adventure&&!error&&<div className="shade"><section className="sheet adventureSheet" role="dialog" aria-modal="true" aria-label="Adventure">
- <div className="craftHeader"><h2>Adventure</h2><button className="closeBench" onClick={()=>setAdventure(false)} aria-label="Close adventure">×</button></div>
- <p>Summon a friend on open ground ahead, then mount it. Challengers only appear when you summon them. They never hurt you or break your builds.</p>
- <div className="adventureGrid">
- {[['horse','🐴 Pony'],['dragon','🐲 Sky dragon'],['mossling','🌱 Mossling'],['pebble','🪨 Pebble golem']].map(([kind,label])=><button key={kind} onClick={()=>{engine.current?.summon(kind);setAdventure(false);}}>{label}</button>)}
- <button onClick={()=>{setAdventure(false);setRide(engine.current?.mountRide()??null);}}>{ride?'Dismount':'Mount nearby'}</button>
- <button onClick={()=>{setRide(null);engine.current?.dismiss();setAdventure(false);}}>Clear summoned</button>
- <button onClick={()=>{setToy('wood sword');setSwing(0);setAdventure(false);}}>Equip sword</button>
- <button onClick={()=>{setToy('hammer');setSwing(0);setAdventure(false);}}>Equip hammer</button>
- </div><p className="tip">Ride with the stick. On a dragon, hold Up or Down and tap Spark. On foot, aim the + at a challenger and tap Swing. A hit flashes and pushes challengers back. They burst into stars and disappear at zero HP. Choose a block to put your tool away.</p>
+ const release=e=>{if(stick.current===e.pointerId){stick.current=null;game()?.move(0,0);knob.current.style.transform=''}};
+ const altitude=(e,v)=>{if(v){capture(e);heightTouches.current.set(e.pointerId,v)}else heightTouches.current.delete(e.pointerId);game()?.setVertical([...heightTouches.current.values()].reduce((a,b)=>a+b,0))};
+ function act(action){
+  if(action==='jump')game()?.jump();
+  else if(action==='place'&&ride==='dragon')game()?.fire();
+  else if(action==='place'&&toy)game()?.attack(toy);
+  else game()?.act(action)
+ }
+ function press(e,action){
+  if(e.button!==0)return;
+  capture(e);stop();act(action);if(action!=='jump')hold.current=setInterval(()=>act(action),action==='place'&&ride==='dragon'?500:245)
+ }
+ function go(i){game().travel(i);track(game().position());open('')}
+ const local=islands.find(a=>Math.hypot(a.x-locationInfo.x,a.z-locationInfo.z)<=a.r+3);
+ const shipMode=ship(ride),item=ride==='dragon'?'spark':toy?(toy==='hammer'?'hammer':'sword'):'place';
+ const titles={place:'Poner',break:'Picar',jump:'Saltar',spark:'Chispa',hammer:'Golpear',sword:'Golpear'};
+ const groups=Object.keys(materialGroups);
+ return <main className="game" aria-label="Birch Bay" onContextMenu={e=>e.preventDefault()}>
+ <div className="world" ref={mount} onPointerDown={e=>{if(drag.current||e.button!==0)return;capture(e);drag.current=[e.pointerId,e.clientX,e.clientY]}} onPointerMove={e=>{const d=drag.current;if(!d||d[0]!==e.pointerId)return;game()?.look(e.clientX-d[1],e.clientY-d[2]);drag.current=[e.pointerId,e.clientX,e.clientY]}} onLostPointerCapture={e=>{if(drag.current?.[0]===e.pointerId)drag.current=null}}/>
+ <header>
+ <button className="brand" onClick={()=>open('map')}><Tile name="grass"/><span><b>Birch Bay</b><small>{local?.name==='Birch Bay'?'Isla central':local?.name??'Mar abierto'}</small></span></button>
+ <nav>
+ <div className="stars"><Symbol name="star"/>{stars}<small>/{totalStars}</small></div>
+ <button onClick={()=>open('map')} aria-label="Mapa"><Symbol name="map"/><span>Mapa</span></button>
+ <button className="mounts" onClick={()=>open('pets')} aria-label="Monturas y barcos"><Symbol name="paw"/><span>Monturas y barcos</span></button>
+ <button onClick={()=>open('pause')} aria-label="Pausa"><Symbol name="pause"/></button>
+ </nav></header>
+ {<span className="reticle" aria-hidden="true"/>}
+ {toast&&<div className="toast" role="status">{toast}</div>}
+ <div className="left">
+ <button className="flight" onClick={()=>ride?game()?.mountRide():game()?.fly()}>{ride?rides[ride][1]:<Symbol name="wings"/>}{shipMode?'Salir':ride?'Desmontar':flying?'Aterrizar':'Volar'}</button>
+ <div className="joystick" aria-label="Arrastra para moverte" onPointerDown={e=>drive(e,true)} onPointerMove={e=>drive(e)} onPointerUp={release} onLostPointerCapture={release} onPointerCancel={release}>
+ {[0,90,180,270].map(d=><i key={d} style={{transform:'rotate('+d+'deg)'}}/>)}<span ref={knob}/></div></div>
+ <aside className="dock">
+ <div className="tools"><button onClick={()=>game()?.undo()} aria-label="Deshacer"><Symbol name="undo"/></button>
+ <span>{toy?(toy==='hammer'?'Martillo':'Espada'):labels[material]} {brush>1&&!toy?brush+'×'+brush:''} <em>∞</em></span>
+ <button onClick={()=>game()?.act('use')} aria-label="Usar puerta"><Symbol name="door"/></button></div>
+ <div className="slots">{hot.map(m=><button key={m} aria-pressed={!toy&&m===material} aria-label={labels[m]} onClick={()=>choose(m)}><Tile name={m}/></button>)}<button className="bag" onClick={()=>open('inventory')} aria-label="Mochila"><Symbol name="bag"/></button></div>
+ </aside>
+ <div className="actions">
+ {flying&&[1,-1].map(v=><button key={v} onPointerDown={e=>altitude(e,v)} onLostPointerCapture={e=>altitude(e,0)}><Symbol name={v>0?'jump':'down'}/>{v>0?'Subir':'Bajar'}</button>)}
+ {(flying||shipMode?['break','place']:['jump','break','place']).map(a=>{const icon=a==='place'?item:a;return <button key={a} className={a} onPointerDown={e=>press(e,a)} onLostPointerCapture={stop} onPointerCancel={stop} onPointerUp={stop} onClick={e=>{if(!e.detail)act(a)}}><Symbol name={icon}/>{titles[icon]}</button>})}
+ </div>
+ {(panel||error)&&<div className="shade" onClick={e=>{if(e.target===e.currentTarget)open('')}}><section className={'sheet '+panel} role="dialog" aria-modal="true" aria-label={names[panel]}>
+ <h2>{error?'No se pudo abrir el mundo':names[panel]}<button aria-label="Cerrar" onClick={()=>error?location.reload():open('')}>×</button></h2>
+ {error&&<p>Actualiza Chrome o Android System WebView y vuelve a intentarlo.</p>}
+ {panel==='inventory'&&<>
+ <div className="row"><strong>Materiales ilimitados</strong><div className="row">{[1,3,5].map(n=><button key={n} aria-pressed={n===brush} onClick={()=>{size(n);game().setBrush(n)}}>{n}×{n}</button>)}</div></div>
+ <div className="tabs">{groups.map(g=><button key={g} aria-pressed={g===group} onClick={()=>setGroup(g)}>{g}</button>)}</div>
+ <div className="grid">{materialGroups[group].map(m=><button key={m} aria-pressed={!toy&&material===m} onClick={()=>choose(m)}><Tile name={m}/>{labels[m]}</button>)}</div>
+ <p>Elige un bloque para equiparlo. El tamaño cambia cuántos colocas en cada toque.</p>
+ </>}
+ {panel==='pets'&&<>
+ <div className="row"><strong>Animales</strong><button className="primary" onClick={()=>{game().mountRide();open('')}}>{ride?'Bajar':'Montar al más cercano'}</button></div>
+ <div className="grid">{Object.keys(rides).filter(k=>!ship(k)).map(k=><button key={k} onClick={()=>{game().summon(k);open('')}}><b>{rides[k][1]}</b>{rides[k][0]}</button>)}</div>
+ <h3>Barcos</h3>
+ <div className="grid boats">{Object.keys(rides).filter(ship).map(k=><button key={k} onClick={()=>{game().summon(k);open('')}}><b>{rides[k][1]}</b>{rides[k][0]}</button>)}</div>
+ <p>Al elegir un barco apareces a bordo en el mar más cercano. Arrastra para girar y usa el círculo para avanzar. Baja cerca de la costa para desembarcar.</p>
+ <details><summary>Aventura y herramientas</summary><div className="tabs">{['mossling','pebble'].map(k=><button key={k} onClick={()=>{game().summon(k);open('')}}>{creatureNames[k]}</button>)}
+ {['hammer','wood sword','diamond sword'].map((k,i)=><button key={k} onClick={()=>{equip(k);open('')}}>{['Martillo','Espada de madera','Espada de diamante'][i]}</button>)}
+ <button onClick={()=>{game().dismiss();open('')}}>Retirar invocaciones</button></div></details>
+ </>}
+ {panel==='map'&&<>
+ <div className="mapLayout"><div className="chart">{islands.map((a,i)=><button key={i} onClick={()=>go(i)} style={{left:50+a.x/3.2+'%',top:50+a.z/3.2+'%',width:Math.max(a.r*.67,12)+'%',backgroundColor:'#'+palette[a.ground].toString(16)}} aria-label={a.name}>{a.icon}</button>)}
+ <span style={{left:50+locationInfo.x/3.2+'%',top:50+locationInfo.z/3.2+'%',transform:'translate(-50%,-50%) rotate('+(-locationInfo.yaw)+'rad)'}}>▲</span></div>
+ <div className="list">{islands.map((a,i)=><button key={i} onClick={()=>go(i)}>{a.icon} {a.name}</button>)}</div></div>
+ <p>Elige tu destino para viajar. Estás en X {Math.floor(locationInfo.x)} · Z {Math.floor(locationInfo.z)}.</p>
+ </>}
+ {panel==='pause'&&<>
+ <div className="tabs"><button className="primary" onClick={()=>open('')}>Seguir jugando</button><button onClick={()=>go(0)}>Volver al inicio</button><button onClick={()=>{game().sunset(!dusk);light(!dusk);open('')}}>{dusk?'Día':'Atardecer'}</button></div>
+ <h3>Cómo jugar</h3>
+ <p>Arrastra el círculo izquierdo para moverte y desliza el otro dedo por el paisaje para mirar. Apunta con la cruz y mantén pulsado Poner o Picar. Usa el botón de puerta para abrirla o cerrarla.</p>
+ <p>Invoca un animal o un barco en Monturas. Explora las islas y encuentra las {totalStars} estrellas. El dragón puede volar y lanzar chispas.</p>
+ <p>Con teclado usa WASD, espacio para saltar o subir, Mayús para bajar, F para volar, E para construir, Q para picar y R para puertas.</p>
+ <p>Las construcciones y estrellas se guardan en este dispositivo. {offline||location.hostname==='appassets.androidplatform.net'?'Puedes jugar sin conexión.':''}</p>
+ </>}
  </section></div>}
- {craftOpen&&!error&&<div className="shade"><section className="sheet craftSheet" role="dialog" aria-modal="true" aria-label="Crafting bench">
- <div className="craftHeader"><h2>Crafting bench</h2><button className="closeBench" onClick={()=>setCraftOpen(false)} aria-label="Close crafting bench">×</button></div>
- <p>Break wood, stone, sand or diamond blocks to refill your supplies. Craft a cabin piece once and build with it as often as you like.</p>
- <div className="stock" aria-label="Crafting supplies">{stockNames.map(n=><span key={n}><Cube name={n}/>{bag.stock[n]??0} {n}</span>)}</div>
- <div className="recipeList">{recipes.map(r=>{
-  const ready=bag.unlocked.includes(r.id);
-  return <div className="recipe" key={r.id}><span className="recipeIcon" aria-hidden="true">{r.icon}</span><div><strong>{r.label}</strong><small>{ready?(playItems.includes(r.id)?'Pretend play only':'Unlocked for building'):Object.entries(r.cost).map(([a,n])=>n+' '+a).join(' · ')}</small></div><button aria-label={(ready?(playItems.includes(r.id)?'Equip ':'Build with '):'Craft ')+r.label} disabled={!ready&&!canCraft(bag,r)} onClick={()=>onRecipe(r)}>{ready?(playItems.includes(r.id)?'Equip':'Build'):'Craft'}</button></div>;
- })}</div>
- <div className="sheetButtons"><button className="primary" onClick={()=>setCraftOpen(false)}>Back to island</button></div>
- </section></div>}
- {(help||error)&&<div className="shade"><section className="sheet" role="dialog" aria-modal="true" aria-label={error?'Graphics unavailable':'How to play'}>
- <h2>{error?'The island couldn’t open':'Make the island yours'}</h2>
- {error?<p>Try opening the game in an up-to-date Chrome browser with graphics acceleration enabled.</p>:<><p><strong>Move:</strong> Drag the left circle. <strong>Look:</strong> Drag anywhere on the island.</p><p><strong>Build:</strong> Aim the + at a block, choose a color, and tap Place. Tap Break to remove a block.</p><p><strong>Craft:</strong> Tap Craft for recipes. Try planks, windows, and roof shingles. Place a door in a two-block opening, then aim at it and tap Use door to open it. Open the block chip at the bottom to switch materials. Use Break to destroy a block; Swing never breaks blocks.</p><p><strong>Star hunt:</strong> Walk into six golden stars. Look around the trees, the arch, and the lighthouse.</p><p><strong>Explore:</strong> Cross the bridges to the animal meadow and Crystal Cove. Tap <strong>Fly</strong> and hold <strong>Up</strong> or <strong>Down</strong>. Find water, lava, diamonds, and more under <strong>Treasure</strong>.</p><p className="tip">On a computer: WASD to move, drag to look, Space to jump, E to place, Q to break, R to use a door, and F to fly. In flight, hold Space to rise or Shift to descend.</p><p className="tip">{offline?'Ready to play offline. ':''}Builds save in this browser.</p></>}
- <div className="sheetButtons">{!error&&<button onClick={()=>{engine.current?.home();setHelp(false)}}>Return to start</button>}<button className="primary" onClick={()=>error?location.reload():setHelp(false)}>{error?'Try again':'Back to play'}</button></div></section></div>}
- </main>;
+ </main>
 }
 createRoot(document.getElementById('root')).render(<App/>);

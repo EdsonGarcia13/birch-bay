@@ -1,12 +1,14 @@
+import {rides} from './rides.js';
 import {topBlock} from './world.js';
 const critters=[
- ['sheep',2,6],['pig',-4,8],['chicken',5,8],['cow',24,4],['sheep',28,-3],['pig',23,7],['chicken',30,4],['cow',-19,7],['pig',-22,4]
+ ['sheep',2,6],['pig',-4,8],['chicken',5,8],['cow',24,4],['sheep',28,-3],['pig',23,7],['chicken',30,4],['cow',-19,7],['pig',-22,4],['fox',-2,6],['horse',4,5],['deer',-5,0],['bear',5,-76],['fox',83,-44],['llama',92,55],['tiger',-84,48],['panda',-88,54],['deer',-82,121],['horse',25,2],['panda',-9,7]
 ];
 const styles={
  sheep:[0xf1e9cb,0x71614d,.88,.71,.58],pig:[0xe7a0a9,0xe3939e,.75,.58,.52],cow:[0x85594b,0x624334,.93,.81,.62],chicken:[0xfff2d7,0xf7ead4,.41,.39,.34]
 };
 export function animalModels(){
  return critters.map(([species,x,z],id)=>{
+  if(rides[species])return {id,species,x,z,parts:rides[species][3]};
   const [color,head,l,h,w]=styles[species], foot=species==='chicken'?.22:.34;
   const parts=[[0,foot+h*.5,0,l,h,w,color],[l*.55,foot+h*.78,0,h*.57,h*.57,w*.72,head],
    [l*.68,foot+h*.78-h*.04,w*.36,h*.10,h*.10,.045,0x372c38],[l*.68,foot+h*.78-h*.04,-w*.36,h*.10,h*.10,.045,0x372c38]];

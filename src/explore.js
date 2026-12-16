@@ -1,7 +1,7 @@
 import {key} from './world.js';
-export const totalStars=6;
+export const totalStars=14;
 export const starStorageKey='birch-bay-stars-v1';
-const stops=[[1,7],[-5,5],[6,1],[0,-4],[-7,-8],[11,-9]];
+const stops=[[1,7],[-5,5],[6,1],[0,-4],[-7,-8],[11,-9],[3,-80],[85,-45],[92,49],[6,88],[-86,50],[-91,-45],[88,-120],[-82,125]];
 export function getStars(storage){
  try{const values=JSON.parse(storage.getItem(starStorageKey)||'[]');return new Set(Array.isArray(values)?values.filter(n=>Number.isInteger(n)&&n>=0&&n<totalStars):[]);}catch{return new Set()}
 }

@@ -17,7 +17,7 @@ test('flight ascends, steers, hovers, and descends',()=>{
  for(let i=0;i<30;i++)stepPlayer(p,m,w,1/60,0,0,0,{vertical:-1});assert.ok(p.y<y-3);
 });
 test('animals have multiple silhouettes and stay above land',()=>{
- const a=animalModels(),w=island();assert.equal(new Set(a.map(v=>v.species)).size,4);
+ const a=animalModels(),w=island();assert.ok(new Set(a.map(v=>v.species)).size>=11);
  for(const m of a)for(const t of [0,2,5,15]){const p=animalPose(m,w,t);assert.ok(p.y>=2);assert.ok(m.parts.length>=6);}
 });
 test('water and lava do not block the player',()=>{

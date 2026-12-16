@@ -8,7 +8,7 @@ export const models={
  puff:[box(0,0,0,.48,.35,.40,0xdafaba),box(.25,.10,0,.27,.23,.24,0xecffe4),box(-.25,.13,0,.22,.20,.21,0xe2ffc9)],
  spark:[box(0,0,0,.24,.24,.24,0xffb34b),box(-.16,0,0,.13,.13,.13,0xfff398)]
 };
-export const creatureNames={horse:'Pony',dragon:'Sky dragon',mossling:'Mossling',pebble:'Pebble golem'};
+export const creatureNames={horse:'Caballo',dragon:'Dragón',mossling:'Musguito',pebble:'Gólem'};
 export function hitCreature(from,dir,distance,entities,wall=Infinity){
  let best=null,bestT=Math.min(distance,wall);
  for(const e of entities){if(!e.hp)continue;

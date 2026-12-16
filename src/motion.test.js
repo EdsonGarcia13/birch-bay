@@ -24,5 +24,5 @@ test('jump pressed shortly before landing is buffered',()=>{
 test('star locations and saved discoveries are bounded',()=>{
  const st=starLocations(ground());assert.equal(st.length,totalStars);
  assert.ok(touchesStar({x:st[0].x,y:st[0].y-.8,z:st[0].z},st[0]));
- assert.deepEqual([...getStars({getItem:()=>JSON.stringify([0,0,5,7,"3"])})],[0,5]);
+ assert.deepEqual([...getStars({getItem:()=>JSON.stringify([0,0,5,14,"3"])})],[0,5]);
 });

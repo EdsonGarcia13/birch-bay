@@ -4,19 +4,20 @@ export function resetMotion(m) { m.speedY=0; m.jumpFor=0; m.groundFor=0; }
 export function queueJump(m) { m.jumpFor=.16; }
 export function activatesOnPress(e) { return e.button === 0; }
 
-export function stepPlayer(player, motion, world, dt, x, z, yaw, flight=null) {
+export function stepPlayer(player, motion, world, dt, x, z, yaw, flight=null,speed=1) {
  if(dt<=0) return;
  const move=(axis,delta)=>{
   if(!delta)return true;
   player[axis]+=delta;
   if(!collides(world,player))return true;
+  if(axis!=="y"&&!flight&&speed>1&&motion.groundFor>0){const y=player.y;player.y=Math.floor(y+.08)+1;if(!collides(world,player))return true;player.y=y;}
   player[axis]-=delta;
   return false;
  };
 
  if(flight){
   resetMotion(motion);
-  const s=dt*8.8/Math.max(1,Math.hypot(x,z));
+  const s=dt*8.8*speed/Math.max(1,Math.hypot(x,z));
   move('x',(x*Math.cos(yaw)-z*Math.sin(yaw))*s);
   move('z',(-z*Math.cos(yaw)-x*Math.sin(yaw))*s);
   move('y',Math.max(1.3,Math.min(buildTop+9,player.y+flight.vertical*7.5*dt))-player.y);
@@ -40,7 +41,7 @@ export function stepPlayer(player, motion, world, dt, x, z, yaw, flight=null) {
   }
   motion.speedY=0;
  }
- const s=dt*4.9/Math.max(1,Math.hypot(x,z));
+ const s=dt*4.9*speed/Math.max(1,Math.hypot(x,z));
  move('x',(x*Math.cos(yaw)-z*Math.sin(yaw))*s);
  move('z',(-z*Math.cos(yaw)-x*Math.sin(yaw))*s);
 }

@@ -1,11 +1,12 @@
+import {expand,extra} from './archipelago.js';
 import {cabinBlocks} from './craft.js';
 import {doorTypes,variants,shapeFor,passThrough} from './pieces.js';
 export const key=(x,y,z)=>x+','+y+','+z;
-export const materialGroups={Terrain:['grass','sand','stone','wood','leaf','clay','snow'],Treasure:['water','lava','diamond','gold','glass','brick','obsidian']};
-export const materials=[...Object.values(materialGroups).flat(),...cabinBlocks,...doorTypes,...variants];
-export const worldLimit=48, buildTop=32;
+export const materialGroups={Terreno:['grass','sand','stone','wood','leaf','clay','snow'],Tesoros:['water','lava','diamond','gold','glass','brick','obsidian'],Cabaña:cabinBlocks,...Object.fromEntries(Object.entries(extra).map(([k,v])=>[k,Object.keys(v)]))};
+export const materials=[...Object.values(materialGroups).flat(),...doorTypes,...variants];
+export const worldLimit=160, buildTop=96;
 export function canEdit([x,y,z]){return y>=0&&y<=buildTop&&Math.abs(x)<=worldLimit&&Math.abs(z)<=worldLimit;}
-export const palette={grass:0x77b95a,sand:0xe5c489,stone:0x9fa8b4,wood:0xa6724b,leaf:0x478f63,clay:0xdd795d,snow:0xe8f4f5,water:0x38aee8,lava:0xff7529,diamond:0x42e5d5,gold:0xffcb56,glass:0xb2e7f1,brick:0xb85842,obsidian:0x514478,planks:0xd8a973,shingles:0x8e526c,window:0xc7986d,door:0xbc794d,fence:0xc4976a,lantern:0xffbd44,crate:0xb87643};
+export const palette={...Object.assign({},...Object.values(extra)),grass:0x77b95a,sand:0xe5c489,stone:0x9fa8b4,wood:0xa6724b,leaf:0x478f63,clay:0xdd795d,snow:0xe8f4f5,water:0x38aee8,lava:0xff7529,diamond:0x42e5d5,gold:0xffcb56,glass:0xb2e7f1,brick:0xb85842,obsidian:0x514478,planks:0xd8a973,shingles:0x8e526c,window:0xc7986d,door:0xbc794d,fence:0xc4976a,lantern:0xffbd44,crate:0xb87643};
 for(const name of doorTypes)palette[name]=palette.door;
 for(const name of variants)palette[name]=palette[name.split("-")[0]];
 export const spawn={x:0.5,y:3,z:10.5};
@@ -57,6 +58,7 @@ export function island(){
   const rim=x===23||x===27||z===8||z===12;
   set(x,2,z,rim?'stone':'water');
  }
+ expand(set);
  return m;
 }
 export function topBlock(world,x,z){
@@ -86,5 +88,5 @@ export function collides(world,p){
  return false;
 }
 export function readSave(storage){
- try{const data=JSON.parse(storage.getItem('birch-bay-v1')||'{}');return Object.fromEntries(Object.entries(data).slice(0,5000).filter(([k,v])=>/^-?\d{1,2},-?\d{1,2},-?\d{1,2}$/.test(k)&&(v===null||materials.includes(v))));}catch{return {}}
+ try{const data=JSON.parse(storage.getItem('birch-bay-v1')||'{}');return Object.fromEntries(Object.entries(data).filter(([k,v])=>/^-?\d{1,3},-?\d{1,3},-?\d{1,3}$/.test(k)&&canEdit(k.split(",").map(Number))&&(v===null||materials.includes(v))));}catch{return {}}
 }
